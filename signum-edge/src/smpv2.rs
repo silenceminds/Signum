@@ -82,6 +82,7 @@ impl SmpCipher {
         self.next_seq
     }
 
+    #[allow(dead_code)]
     pub fn bytes_processed(&self) -> u64 {
         self.bytes_processed
     }
@@ -131,13 +132,13 @@ impl SmpCipher {
         self.next_seq = self
             .next_seq
             .checked_add(1)
-            .ok_or_else(|| io::Error::new(io::ErrorKind::Other, "sequence overflow"))?;
+            .ok_or_else(|| io::Error::other("sequence overflow"))?;
 
         let actual_len = plaintext.len();
         let padded_len = if actual_len == 0 {
             0
         } else {
-            let rounded = ((actual_len + PAD_BOUNDARY - 1) / PAD_BOUNDARY) * PAD_BOUNDARY;
+            let rounded = actual_len.div_ceil(PAD_BOUNDARY) * PAD_BOUNDARY;
             rounded.min(u16::MAX as usize)
         };
 
@@ -168,7 +169,7 @@ impl SmpCipher {
                 &aad,
                 &mut buf[HEADER_LEN..HEADER_LEN + padded_len],
             )
-            .map_err(|_| io::Error::new(io::ErrorKind::Other, "AEAD encrypt failed"))?;
+            .map_err(|_| io::Error::other("AEAD encrypt failed"))?;
 
         buf[20..32].copy_from_slice(&tag[0..12]);
         buf[HEADER_LEN + padded_len..HEADER_LEN + padded_len + TAG_LEN].copy_from_slice(&tag);

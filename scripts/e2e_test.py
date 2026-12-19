@@ -10,12 +10,41 @@ import threading
 import time
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-EDGE_EXE = os.path.join(ROOT, "signum-edge", "target", "debug", "signum-edge.exe")
-AGENT_EXE = os.path.join(ROOT, "signum-agent", "build", "signum-agent.exe")
-CTL_EXE = os.path.join(ROOT, "signum-agent", "build", "signum-ctl.exe")
+EXT = ".exe" if os.name == "nt" else ""
+EDGE_EXE = os.path.join(ROOT, "signum-edge", "target", "debug", f"signum-edge{EXT}")
+AGENT_EXE = os.path.join(ROOT, "signum-agent", "build", f"signum-agent{EXT}")
+CTL_EXE = os.path.join(ROOT, "signum-agent", "build", f"signum-ctl{EXT}")
 GEN_CERTS = os.path.join(ROOT, "scripts", "gen-certs.ps1")
 
 WEBHOOK_SECRET = "super_webhook_secret_123"
+
+
+def ensure_certs(certs_dir):
+    os.makedirs(certs_dir, exist_ok=True)
+    if os.name == "nt":
+        subprocess.run(
+            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", GEN_CERTS, "-OutDir", certs_dir],
+            check=True,
+        )
+        return
+    # Cross-platform OpenSSL cert generation for Linux/macOS CI
+    subprocess.run([
+        "openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
+        "-nodes", "-keyout", f"{certs_dir}/ca.key", "-out", f"{certs_dir}/ca.crt",
+        "-days", "365", "-subj", "/CN=Signum Test CA",
+    ], check=True)
+    with open(f"{certs_dir}/edge_ext.cnf", "w") as f:
+        f.write("basicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=DNS:localhost,DNS:*.signum.local,DNS:app.signum.local,IP:127.0.0.1\n")
+    subprocess.run(["openssl", "req", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-keyout", f"{certs_dir}/edge.key", "-out", f"{certs_dir}/edge.csr", "-subj", "/CN=*.signum.local"], check=True)
+    subprocess.run(["openssl", "x509", "-req", "-in", f"{certs_dir}/edge.csr", "-CA", f"{certs_dir}/ca.crt", "-CAkey", f"{certs_dir}/ca.key", "-CAcreateserial", "-out", f"{certs_dir}/edge.crt", "-days", "365", "-extfile", f"{certs_dir}/edge_ext.cnf"], check=True)
+    with open(f"{certs_dir}/client_ext.cnf", "w") as f:
+        f.write("basicConstraints=CA:FALSE\nkeyUsage=digitalSignature\nextendedKeyUsage=clientAuth\nsubjectAltName=DNS:app.signum.local\n")
+    subprocess.run(["openssl", "req", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-keyout", f"{certs_dir}/client.key", "-out", f"{certs_dir}/client.csr", "-subj", "/CN=app.signum.local"], check=True)
+    subprocess.run(["openssl", "x509", "-req", "-in", f"{certs_dir}/client.csr", "-CA", f"{certs_dir}/ca.crt", "-CAkey", f"{certs_dir}/ca.key", "-CAcreateserial", "-out", f"{certs_dir}/client.crt", "-days", "365", "-extfile", f"{certs_dir}/client_ext.cnf"], check=True)
+    pub_pem = subprocess.check_output(["openssl", "x509", "-in", f"{certs_dir}/edge.crt", "-pubkey", "-noout"])
+    spki_der = subprocess.check_output(["openssl", "pkey", "-pubin", "-outform", "der"], input=pub_pem)
+    with open(f"{certs_dir}/edge.spki", "w", encoding="ascii") as f:
+        f.write(hashlib.sha256(spki_der).hexdigest())
 
 
 def free_port():
@@ -83,10 +112,7 @@ def main():
             raise RuntimeError(f"Missing binary: {exe}")
 
     certs_dir = os.path.join(ROOT, "certs")
-    subprocess.run(
-        ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", GEN_CERTS, "-OutDir", certs_dir],
-        check=True,
-    )
+    ensure_certs(certs_dir)
     with open(os.path.join(certs_dir, "edge.spki"), "r", encoding="ascii") as f:
         spki_pin = f.read().strip()
 

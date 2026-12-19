@@ -22,6 +22,7 @@ pub enum ProtocolKind {
 
 pub struct ParsedHttpHead {
     pub host: Option<String>,
+    #[allow(dead_code)]
     pub protocol: ProtocolKind,
     pub authorization: Option<String>,
     pub hub_sig_256: Option<String>,
@@ -275,8 +276,8 @@ mod tests {
     #[test]
     fn verifies_and_signs_512_bit_keys() {
         let valid_key = "ab".repeat(64);
-        assert!(verify_signum_key_512(Some(&valid_key), &[valid_key.clone()]));
-        assert!(!verify_signum_key_512(Some(&"cd".repeat(64)), &[valid_key.clone()]));
+        assert!(verify_signum_key_512(Some(&valid_key), std::slice::from_ref(&valid_key)));
+        assert!(!verify_signum_key_512(Some(&"cd".repeat(64)), std::slice::from_ref(&valid_key)));
         assert!(!verify_signum_key_512(Some("short"), &[valid_key]));
 
         let sig = sign_request_hmac_sha512("master-secret", "app.signum.local", b"GET / HTTP/1.1\r\nHost: app.signum.local");

@@ -112,6 +112,14 @@ cmake -B build -G Ninja -DCMAKE_C_COMPILER=gcc
 cmake --build build
 ```
 
+### Build & Run Native ARKM-X Kernel Component (Zero Setup)
+ARKM-X is a custom freestanding `x86_64` kernel (not a Linux/POSIX fork) using `int $0x80` syscalls, `LUNA FS`, ARKM IPC, and `kernel/abi/signum_abi.h`. Signum includes a zero-setup freestanding ARKM-X component ([arkm_native.c](signum-agent/src/arkm_native.c)):
+```powershell
+.\scripts\signum-arkm.ps1 selftest   # Builds freestanding -D__ARKM__ object & runs selftest
+.\scripts\signum-arkm.ps1 status     # Detects local arkm-kernel & prints native ABI status
+.\scripts\signum-arkm.ps1 run        # Launches arkm-kernel with native SIGNUM subsystem
+```
+
 ---
 
 ## 5. Quick Start & Operational Commands

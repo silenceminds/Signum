@@ -30,6 +30,7 @@ pub enum AgentCmd {
     Data { stream_id: u32, bytes: Vec<u8> },
     CloseStream { stream_id: u32 },
     WindowUpdate { stream_id: u32, increment: u32 },
+    #[allow(dead_code)]
     KillSwitch,
 }
 
@@ -267,7 +268,7 @@ async fn handle_agent_conn(
         }
         let mut key = [0u8; 32];
         conn.export_keying_material(&mut key, b"EXPORTER-signum-smpv2", None)
-            .map_err(|e| io::Error::new(io::ErrorKind::Other, format!("exporter failed: {e}")))?;
+            .map_err(|e| io::Error::other(format!("exporter failed: {e}")))?;
         (ids, key)
     };
 
@@ -298,7 +299,7 @@ async fn handle_agent_conn(
         .to_ascii_lowercase();
 
     let mut mac = HmacSha3_256::new_from_slice(&init_key)
-        .map_err(|_| io::Error::new(io::ErrorKind::Other, "hmac init"))?;
+        .map_err(|_| io::Error::other("hmac init"))?;
     mac.update(&challenge);
     mac.update(subdomain.as_bytes());
     mac.verify_slice(proof_mac)

@@ -11,13 +11,16 @@ jobs:
     name: Rust (signum-edge)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: signum-edge
+      - name: Run clippy
+        working-directory: signum-edge
+        run: cargo clippy --all-targets --locked -- -D warnings
       - name: Run cargo test
         working-directory: signum-edge
         run: cargo test --locked
@@ -29,7 +32,7 @@ jobs:
     name: C11 (signum-agent & signum-ctl) - Linux
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
       - name: Install build dependencies
         run: sudo apt-get update && sudo apt-get install -y cmake ninja-build libssl-dev
       - name: Configure and build
@@ -37,3 +40,56 @@ jobs:
         run: |
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build
+
+  arkm-native-component:
+    name: ARKM-X Native Component (Freestanding)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build & selftest freestanding ARKM-X Signum component
+        run: bash scripts/signum-arkm.sh selftest
+
+  c11-agent-windows:
+    name: C11 (signum-agent & signum-ctl) - Windows
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-openssl
+      - name: Configure and build
+        working-directory: signum-agent
+        run: |
+          cmake -B build -G Ninja -DCMAKE_C_COMPILER=gcc -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+
+  e2e-integration:
+    name: E2E Tunnel & Security Suite
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: signum-edge
+      - name: Install build & test dependencies
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build libssl-dev openssl python3
+      - name: Build signum-edge (debug)
+        working-directory: signum-edge
+        run: cargo build --locked
+      - name: Build signum-agent & signum-ctl
+        working-directory: signum-agent
+        run: |
+          cmake -B build -G Ninja
+          cmake --build build
+      - name: Run E2E tunnel & security tests
+        run: python3 scripts/e2e_test.py
