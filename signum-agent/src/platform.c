@@ -9,6 +9,7 @@
 #include <string.h>
 
 #ifndef _WIN32
+#include <signal.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/un.h>
@@ -28,6 +29,7 @@ int sig_net_init(void) {
     WSADATA wsa;
     return WSAStartup(MAKEWORD(2, 2), &wsa) == 0 ? 0 : -1;
 #else
+    signal(SIGPIPE, SIG_IGN);
     return 0;
 #endif
 }
