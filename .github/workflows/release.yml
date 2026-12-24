@@ -91,7 +91,7 @@ jobs:
       - name: Combine SHA256SUMS
         run: |
           cat artifacts/release-linux/*.sha256 artifacts/release-windows/*.sha256 > artifacts/SHA256SUMS.txt
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: |
             artifacts/release-linux/signum-linux-x86_64.tar.gz
